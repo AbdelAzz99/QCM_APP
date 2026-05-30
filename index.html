@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QCM d'entraînement</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="topbar" aria-label="Résumé">
+        <div>
+          <p class="eyebrow">Révision multi-cours</p>
+          <h1 id="pageTitle">Entraînement QCM</h1>
+        </div>
+        <div class="status-pill hidden" id="statusPill"></div>
+      </section>
+
+      <section class="setup-panel" id="setupPanel">
+        <div class="setup-copy">
+          <h2>Préparer une session</h2>
+          <p>Choisis une banque de questions, fixe la longueur de ta session, puis réponds à chaque question avant de voir la correction complète.</p>
+        </div>
+
+        <form id="setupForm" class="setup-form">
+          <fieldset>
+            <legend>Banque de questions</legend>
+            <div class="segmented" id="bankOptions"></div>
+          </fieldset>
+
+          <details class="import-settings" id="importSettings">
+            <summary>Ajouter un QCM</summary>
+            <div class="settings-grid import-grid">
+              <div class="format-note">
+                <div class="format-line"><strong>Colonnes</strong><span><code>Question</code>, <code>Index Réponse</code>, <code>Explication Réponse</code></span></div>
+                <div class="format-line"><strong>Choix</strong><span><code>Choix 1</code>, <code>Choix 2</code>, <code>Choix 3</code>... sans limite fixe</span></div>
+                <div class="format-line"><strong>Réponse</strong><span><code>Index Réponse</code> indique la bonne réponse, en commençant à 1.</span></div>
+              </div>
+              <label for="importBankName">
+                <span>Nom du QCM</span>
+                <input id="importBankName" type="text" placeholder="Examen 2025" />
+              </label>
+              <label for="importCourseName">
+                <span>Cours associé</span>
+                <input id="importCourseName" type="text" placeholder="Matières premières et conception durable" />
+              </label>
+              <label class="import-file-field" for="importBankFile">
+                <span>Fichier CSV ou Excel</span>
+                <span class="import-file-control">
+                  <span class="import-file-button">Choisir un fichier</span>
+                  <span class="import-file-name" id="importFileName">Aucun fichier choisi</span>
+                </span>
+                <input id="importBankFile" class="visually-hidden" type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" />
+              </label>
+              <div class="import-action" id="importAction">
+                <button class="secondary-button" id="importBankButton" type="button" disabled>Ajouter ce QCM</button>
+              </div>
+              <p class="import-status" id="importStatus" aria-live="polite"></p>
+            </div>
+          </details>
+
+          <label class="number-field" for="questionCount">
+            <span>Nombre de questions</span>
+            <input id="questionCount" name="questionCount" type="number" min="1" value="20" required />
+            <small id="countHelp"></small>
+          </label>
+
+          <label class="checkbox-field" for="includeArchived">
+            <input id="includeArchived" type="checkbox" />
+            <span>Inclure les questions archivées</span>
+          </label>
+
+          <label class="checkbox-field" for="enableCoach">
+            <input id="enableCoach" type="checkbox" checked />
+            <span>Activer le Coach IA</span>
+          </label>
+
+          <details class="ai-settings" id="aiSettings">
+            <summary>Réglages IA</summary>
+            <div class="settings-grid">
+              <label for="apiBaseUrl">
+                <span>URL compatible OpenAI</span>
+                <input id="apiBaseUrl" type="url" value="https://api.openai.com/v1" placeholder="https://api.openai.com/v1" />
+              </label>
+              <label for="apiKey">
+                <span>Clé API optionnelle</span>
+                <input id="apiKey" type="password" autocomplete="off" placeholder="sk-... ou clé locale" />
+              </label>
+              <label for="apiModel">
+                <span>Modèle</span>
+                <div class="model-picker" id="apiModelPicker">
+                  <button class="model-display hidden" id="apiModelDisplay" type="button"></button>
+                  <input id="apiModel" type="text" value="gpt-4o-mini" placeholder="Nom du modèle" />
+                  <button class="model-toggle hidden" id="apiModelToggle" type="button" aria-label="Afficher les modèles">▾</button>
+                  <div class="model-menu hidden" id="apiModelOptions"></div>
+                </div>
+              </label>
+              <p id="modelStatus">Indique une URL provider pour charger les modèles disponibles.</p>
+              <p>La clé reste dans ton navigateur. Elle est facultative pour les serveurs locaux qui n'en demandent pas.</p>
+            </div>
+          </details>
+
+          <button class="primary-button" type="submit">Commencer</button>
+        </form>
+      </section>
+
+      <section class="quiz-panel hidden" id="quizPanel" aria-live="polite">
+        <div class="quiz-meta">
+          <div>
+            <p class="eyebrow" id="questionMeta"></p>
+            <h2 id="questionText"></h2>
+          </div>
+          <div class="progress-wrap" aria-hidden="true">
+            <div class="progress-bar" id="progressBar"></div>
+          </div>
+        </div>
+        <div class="choices" id="choices"></div>
+        <div class="quiz-actions">
+          <button class="explain-later-button hidden" id="explainLaterButton" type="button">✨ Explain later</button>
+          <button class="skip-button" id="skipButton" type="button">Passer la question</button>
+        </div>
+      </section>
+
+      <section class="results-panel hidden" id="resultsPanel">
+        <div class="result-hero">
+          <div>
+            <p class="eyebrow">Session terminée</p>
+            <h2 id="scoreTitle"></h2>
+            <p id="scoreDetail"></p>
+          </div>
+          <button class="secondary-button" id="restartButton" type="button">Nouvelle session</button>
+        </div>
+        <section class="ai-feedback" id="aiFeedback">
+          <button class="ai-feedback-header" id="aiFeedbackToggle" type="button" aria-expanded="false">
+            <span>Coach IA</span>
+            <span class="ai-feedback-status" id="aiFeedbackStatus">Replié</span>
+            <span class="ai-feedback-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="ai-feedback-body hidden" id="aiFeedbackBody">
+            <details class="ai-settings compact-ai-settings">
+              <summary>Modifier les réglages IA</summary>
+              <div class="settings-grid">
+                <label for="resultApiBaseUrl">
+                  <span>URL compatible OpenAI</span>
+                  <input id="resultApiBaseUrl" type="url" placeholder="https://api.openai.com/v1" />
+                </label>
+                <label for="resultApiKey">
+                  <span>Clé API optionnelle</span>
+                  <input id="resultApiKey" type="password" autocomplete="off" placeholder="sk-... ou clé locale" />
+                </label>
+                <label for="resultApiModel">
+                  <span>Modèle</span>
+                  <div class="model-picker" id="resultApiModelPicker">
+                    <button class="model-display hidden" id="resultApiModelDisplay" type="button"></button>
+                    <input id="resultApiModel" type="text" placeholder="Nom du modèle" />
+                    <button class="model-toggle hidden" id="resultApiModelToggle" type="button" aria-label="Afficher les modèles">▾</button>
+                    <div class="model-menu hidden" id="resultApiModelOptions"></div>
+                  </div>
+                </label>
+                <p id="resultModelStatus">Indique une URL provider pour charger les modèles disponibles.</p>
+              </div>
+            </details>
+            <div class="markdown-body" id="aiFeedbackText">Ajoute une URL provider et choisis un modèle pour générer un feedback personnalisé.</div>
+            <button class="secondary-button" id="aiFeedbackButton" type="button">Générer le commentaire</button>
+          </div>
+        </section>
+        <div class="review-list" id="reviewList"></div>
+      </section>
+    </main>
+
+    <script src="data/questions.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
+    <script async src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
